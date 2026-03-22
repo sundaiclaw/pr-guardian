@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PR Guardian — AI PR Reviewer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent-hover: #79c0ff;
+      --text: #c9d1d9;
+      --text-muted: #8b949e;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d29922;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    header svg { width: 32px; height: 32px; flex-shrink: 0; }
+
+    header h1 { font-size: 1.25rem; font-weight: 600; }
+
+    header span {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.1rem 0.6rem;
+    }
+
+    main {
+      flex: 1;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .input-section h2,
+    .result-section h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 0.6rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+      font-size: 0.82rem;
+      padding: 0.8rem 1rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .btn-row { display: flex; gap: 0.75rem; align-items: center; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.6rem 1.4rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    #result-area {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.2rem 1.4rem;
+      min-height: 120px;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      display: none;
+    }
+
+    #result-area h1,
+    #result-area h2,
+    #result-area h3 {
+      color: var(--accent);
+      margin-top: 1em;
+      margin-bottom: 0.4em;
+    }
+
+    #result-area p { margin-bottom: 0.6em; }
+
+    #result-area ul, #result-area ol {
+      padding-left: 1.4em;
+      margin-bottom: 0.6em;
+    }
+
+    #result-area li { margin-bottom: 0.3em; }
+
+    #result-area code {
+      background: rgba(255,255,255,0.08);
+      padding: 0.1em 0.35em;
+      border-radius: 3px;
+      font-size: 0.85em;
+    }
+
+    #result-area pre {
+      background: rgba(0,0,0,0.3);
+      padding: 0.8rem;
+      border-radius: 4px;
+      overflow-x: auto;
+      margin-bottom: 0.6em;
+    }
+
+    #result-area pre code {
+      background: none;
+      padding: 0;
+    }
+
+    #result-area blockquote {
+      border-left: 3px solid var(--border);
+      padding-left: 1rem;
+      color: var(--text-muted);
+    }
+
+    #loading {
+      display: none;
+      align-items: center;
+      gap: 0.6rem;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 0.8rem 2rem;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="32" height="32" rx="8" fill="#161b22"/>
+      <path d="M8 16a8 8 0 1 1 16 0" stroke="#58a6ff" stroke-width="2.5" fill="none"/>
+      <circle cx="22" cy="16" r="3" fill="#3fb950"/>
+      <path d="M12 16l3 3 5-6" stroke="#3fb950" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>PR Guardian</h1>
+    <span>AI-powered</span>
+  </header>
+
+  <main>
+    <div class="input-section">
+      <h2>Paste your diff or PR changes</h2>
+      <textarea id="diff-input" placeholder="--- a/app.py&#10;+++ b/app.py&#10;@@ -1,3 +1,7 @@&#10;+def get_user(id):&#10;+    return db.query('SELECT * FROM users WHERE id = %s' % id)&#10;+&#10; def get_user_safe(id):&#10;-    return db.query('SELECT * FROM users WHERE id = %s', id)&#10;"></textarea>
+      <div class="btn-row" style="margin-top:0.75rem">
+        <button id="review-btn" onclick="submitReview()">🔍 Review PR</button>
+        <span class="hint" id="loading">
+          <span class="spinner"></span>
+          AI is analyzing your diff…
+        </span>
+      </div>
+    </div>
+
+    <div class="result-section" id="result-section" style="display:none">
+      <h2>AI Review</h2>
+      <div id="result-area"></div>
+    </div>
+  </main>
+
+  <footer>PR Guardian — Sundai Club Hackathon 2026</footer>
+
+  <script>
+    async function submitReview() {
+      const btn = document.getElementById('review-btn');
+      const loading = document.getElementById('loading');
+      const resultSection = document.getElementById('result-section');
+      const resultArea = document.getElementById('result-area');
+      const diff = document.getElementById('diff-input').value.trim();
+
+      if (!diff) { alert('Please paste a diff first.'); return; }
+
+      btn.disabled = true;
+      loading.style.display = 'flex';
+      resultSection.style.display = 'none';
+      resultArea.style.display = 'none';
+
+      try {
+        const resp = await fetch('/review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ diff }),
+        });
+        const data = await resp.json();
+        if (data.error) {
+          resultArea.innerHTML = `<p style="color:#f85149">Error: ${data.error}</p>`;
+        } else {
+          resultArea.innerHTML = data.review;
+        }
+      } catch(e) {
+        resultArea.innerHTML = `<p style="color:#f85149">Request failed: ${e}</p>`;
+      } finally {
+        btn.disabled = false;
+        loading.style.display = 'none';
+        resultSection.style.display = 'block';
+        resultArea.style.display = 'block';
+      }
+    }
+  </script>
+</body>
+</html>
